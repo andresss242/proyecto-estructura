@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <title>Mapa de Seguridad Urbana - Bogotá</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  
+  <!-- ====== Dependencia principal de Leaflet ====== -->
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+
+  <!-- ====== Estilos de interfaz (UI) ====== -->
+  <style>
+    /* === Configuración general del cuerpo === */
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, sans-serif;
+      background-color: #f4f6f8;
+      color: #333;
+      overflow: hidden;
+    }
+
+    /* === Contenedor del mapa === */
+    #map {
+      height: 100vh;
+      width: 100%;
+    }
+
+    /* === Encabezado del mapa (título superior) === */
+    header {
+      position: absolute;
+      top: 15px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(255, 255, 255, 0.9);
+      padding: 10px 25px;
+      border-radius: 25px;
+      box-shadow: 0 0 8px rgba(0,0,0,0.2);
+      font-weight: 600;
+      font-size: 1.1em;
+      z-index: 1000;
+    }
+
+    /* === Panel lateral para filtros === */
+    .side-panel {
+      position: absolute;
+      top: 70px;
+      left: 15px;
+      background: rgba(255, 255, 255, 0.95);
+      border-radius: 12px;
+      padding: 15px 20px;
+      width: 200px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      z-index: 1000;
+    }
+
+    .side-panel h3 {
+      margin-top: 0;
+      font-size: 16px;
+      color: #222;
+    }
+
+    .side-panel button {
+      width: 100%;
+      margin-top: 8px;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      background: #e8e8e8;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 0.3s ease;
+    }
+
+    .side-panel button:hover {
+      background: #0078ff;
+      color: white;
+    }
+
+    /* === Leyenda del mapa (esquina inferior derecha) === */
+    .legend {
+      background: rgba(255, 255, 255, 0.9);
+      padding: 10px 15px;
+      border-radius: 10px;
+      box-shadow: 0 0 8px rgba(0,0,0,0.2);
+      font-size: 13px;
+      line-height: 18px;
+    }
+
+    .legend i {
+      width: 16px;
+      height: 16px;
+      float: left;
+      margin-right: 8px;
+      border-radius: 3px;
+      opacity: 0.9;
+    }
+  </style>
+</head>
+
+<body>
+  <!-- ====== Encabezado del mapa ====== -->
+  <header>🗺️ Mapa de Seguridad Urbana - Bogotá</header>
+
+  <!-- ====== Panel lateral de interacción ====== -->
+  <div class="side-panel">
+    <h3>Filtrar zonas</h3>
+    <button onclick="filtrar('todas')">Todas</button>
+    <button onclick="filtrar('Alto')">Solo Inseguras</button>
+    <button onclick="filtrar('Medio')">Riesgo Medio</button>
+    <button onclick="filtrar('Bajo')">Zonas Seguras</button>
+  </div>
+
+  <!-- ====== Contenedor del mapa ====== -->
+  <div id="map"></div>
+
+  <!-- ====== Script principal ====== -->
+  <script>
+    // === Inicialización del mapa centrado en Bogotá ===
+    var map = L.map('map').setView([4.65, -74.1], 12);
+
+    // === Capa base con estilo claro y minimalista ===
+    L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png', {
+      attribution: '&copy; OpenStreetMap & CartoDB'
+    }).addTo(map);
+
+    // === Datos GeoJSON simulados de zonas de riesgo (polígonos simplificados) ===
+    const zonas = {
+      "type": "FeatureCollection",
+      "features": [
+        {
+          "type": "Feature",
+          "properties": {"nombre": "Ciudad Bolívar", "nivel": "Alto"},
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-74.185, 4.55], [-74.12, 4.55],
+              [-74.12, 4.61], [-74.185, 4.61],
+              [-74.185, 4.55]
+            ]]
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {"nombre": "Bosa", "nivel": "Medio"},
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-74.23, 4.59], [-74.17, 4.59],
+              [-74.17, 4.63], [-74.23, 4.63],
+              [-74.23, 4.59]
+            ]]
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {"nombre": "Kennedy", "nivel": "Alto"},
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-74.18, 4.62], [-74.11, 4.62],
+              [-74.11, 4.67], [-74.18, 4.67],
+              [-74.18, 4.62]
+            ]]
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {"nombre": "Suba", "nivel": "Bajo"},
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-74.15, 4.72], [-74.05, 4.72],
+              [-74.05, 4.78], [-74.15, 4.78],
+              [-74.15, 4.72]
+            ]]
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {"nombre": "Teusaquillo", "nivel": "Bajo"},
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-74.10, 4.63], [-74.06, 4.63],
+              [-74.06, 4.67], [-74.10, 4.67],
+              [-74.10, 4.63]
+            ]]
+          }
+        },
+        {
+          "type": "Feature",
+          "properties": {"nombre": "San Cristóbal", "nivel": "Alto"},
+          "geometry": {
+            "type": "Polygon",
+            "coordinates": [[
+              [-74.10, 4.55], [-74.05, 4.55],
+              [-74.05, 4.60], [-74.10, 4.60],
+              [-74.10, 4.55]
+            ]]
+          }
+        }
+      ]
+    };
+
+    // === Función para asignar color según nivel de riesgo ===
+    function getColor(nivel) {
+      return nivel === 'Alto'  ? '#ff7b7b' :   // rojo claro (insegura)
+             nivel === 'Medio' ? '#ffd36b' :   // amarillo (riesgo medio)
+                                 '#9fe29f';    // verde (segura)
+    }
+
+    // === Estilo general de las zonas ===
+    function style(feature) {
+      return {
+        fillColor: getColor(feature.properties.nivel),
+        color: '#555',
+        weight: 1.5,
+        opacity: 0.8,
+        fillOpacity: 0.6
+      };
+    }
+
+    // === Crear capa base GeoJSON ===
+    var capaZonas = L.geoJSON(zonas, {
+      style: style,
+      onEachFeature: function (feature, layer) {
+        layer.bindPopup(`
+          <b>${feature.properties.nombre}</b><br>
+          Nivel de seguridad: ${feature.properties.nivel}
+        `);
+      }
+    }).addTo(map);
+
+    // === Función para filtrar zonas por nivel ===
+    function filtrar(nivel) {
+      map.eachLayer(function(layer) {
+        if (layer instanceof L.GeoJSON) map.removeLayer(layer);
+      });
+
+      const zonasFiltradas = nivel === 'todas'
+        ? zonas.features
+        : zonas.features.filter(z => z.properties.nivel === nivel);
+
+      L.geoJSON({type: "FeatureCollection", features: zonasFiltradas}, {
+        style: style,
+        onEachFeature: function (feature, layer) {
+          layer.bindPopup(`<b>${feature.properties.nombre}</b><br>Nivel: ${feature.properties.nivel}`);
+        }
+      }).addTo(map);
+    }
+
+    // === Leyenda del mapa ===
+    const legend = L.control({position: 'bottomright'});
+    legend.onAdd = function () {
+      const div = L.DomUtil.create('div', 'legend');
+      div.innerHTML = `
+        <h4>Niveles de seguridad</h4>
+        <i style="background:#ff7b7b"></i> Insegura (Alto riesgo)<br>
+        <i style="background:#ffd36b"></i> Riesgo Medio<br>
+        <i style="background:#9fe29f"></i> Segura<br>
+      `;
+      return div;
+    };
+    legend.addTo(map);
+  </script>
+</body>
+</html>
